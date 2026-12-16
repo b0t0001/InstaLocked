@@ -340,21 +340,11 @@ function isBlockedLabel(value) {
 }
 
 function articleHasBlockedLabel(article) {
-  // Instagram changes the exact element that carries its ad label. Checking
-  // the first short text lines catches labels such as Sponsored, Advertisement,
-  // Promoted, and Paid partnership without scanning the entire caption.
-  const headerLines = String(article.innerText || "")
-    .split(/\n+/)
-    .map(normalizeText)
-    .filter(Boolean)
-    .slice(0, 20);
-
-  if (headerLines.some(isBlockedLabel)) return true;
-
+  const header = article.querySelector("header");
   const articleRect = article.getBoundingClientRect();
   const articleHasGeometry =
     articleRect.width > 0 && articleRect.height > 0;
-  const candidates = article.querySelectorAll(
+  const candidates = (header || article).querySelectorAll(
     'span, a, button, div[role="button"], [aria-label], [title]'
   );
 
@@ -373,8 +363,7 @@ function articleHasBlockedLabel(article) {
 
     const relativeTop = rect.top - articleRect.top;
 
-    // Ad and suggestion labels belong in the post header. This prevents a
-    // caption that happens to mention the word "sponsored" from being blocked.
+    // shortcut: without a header element, use geometry until a better feed marker is verified.
     if (relativeTop < -20 || relativeTop > 300) continue;
 
     if (
@@ -508,10 +497,9 @@ function rememberAcceptedArticle(article, key) {
   }
 }
 
-function classifyArticleContent(article) {
+function classifyArticleContent(article, key) {
   if (!(article instanceof HTMLElement)) return "";
 
-  const key = articleKey(article);
   resetArticleStateForNewIdentity(article, key);
 
   const accepted = articleAcceptance.get(article);
@@ -581,16 +569,25 @@ function processArticles() {
 
   allowedArticles = [];
   const acceptedKeysThisPass = new Set();
+  const keys = articles.map(articleKey);
 
-  for (const article of articles) {
-    const blockedReason = classifyArticleContent(article);
+  // Reconcile before applying the cap so an earlier duplicate can use the slot.
+  articles.forEach((article, index) => {
+    const key = keys[index];
+    const fallbackKey = `node:${article.dataset.igfoArticleId}`;
+    if (key && key !== fallbackKey && acceptedPostKeysThisVisit.delete(fallbackKey)) {
+      acceptedPostKeysThisVisit.add(key);
+    }
+  });
+
+  articles.forEach((article, index) => {
+    const key = keys[index];
+    const blockedReason = classifyArticleContent(article, key);
 
     if (blockedReason) {
       hideElement(article, blockedReason);
-      continue;
+      return;
     }
-
-    const key = articleKey(article);
 
     // Instagram can briefly mount two article wrappers for the same carousel
     // during a media transition. Keep both wrappers visually stable, but count
@@ -598,7 +595,7 @@ function processArticles() {
     if (acceptedKeysThisPass.has(key)) {
       keepElement(article);
       rememberAcceptedArticle(article, key);
-      continue;
+      return;
     }
 
     if (
@@ -607,7 +604,7 @@ function processArticles() {
       isAfterCaughtUpMarker(article)
     ) {
       hideElement(article, "This post appears after Instagram's caught-up boundary.");
-      continue;
+      return;
     }
 
     const alreadyCountedThisVisit = acceptedPostKeysThisVisit.has(key);
@@ -617,7 +614,7 @@ function processArticles() {
       acceptedPostKeysThisVisit.size >= SETTINGS.maxFollowedPostsPerVisit
     ) {
       hideElement(article, `Finite feed cap reached (${SETTINGS.maxFollowedPostsPerVisit} posts).`);
-      continue;
+      return;
     }
 
     keepElement(article);
@@ -625,7 +622,7 @@ function processArticles() {
     acceptedKeysThisPass.add(key);
     acceptedPostKeysThisVisit.add(key);
     allowedArticles.push(article);
-  }
+  });
 
   updateAcceptedFeedProgress();
 }
@@ -2030,13 +2027,15 @@ function handleViewportChange() {
     window.clearTimeout(viewportChangeTimer);
   }
 
-  // Android changes the viewport when the device rotates and when browser
-  // chrome expands or collapses. Recalculate only the lightweight completion
-  // card geometry; do not rescan Instagram's feed.
+  // The bottom threshold changes with the viewport even without a scroll event.
   viewportChangeTimer = window.setTimeout(() => {
     viewportChangeTimer = null;
-    if (!feedLockIsCurrent() || !isHomePage()) return;
-    applyHomeCardGeometry(lastHomeAnchorGeometry);
+    if (!isHomePage()) return;
+    if (feedLockIsCurrent()) {
+      applyHomeCardGeometry(lastHomeAnchorGeometry);
+    } else if (acceptedPostKeysThisVisit.size >= SETTINGS.maxFollowedPostsPerVisit) {
+      queueScan({ end: true });
+    }
   }, 120);
 }
 

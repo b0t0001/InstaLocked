@@ -1,0 +1,89 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { test } = require("node:test");
+const vm = require("node:vm");
+
+const source = readFileSync(join(__dirname, "../content.js"), "utf8")
+  .replace(/\bstart\(\);\s*$/, "");
+
+class Anchor {
+  constructor(href) {
+    this.href = href;
+  }
+}
+
+class Article {
+  constructor(id, headerText = "", caption = "") {
+    this.link = id === null ? null : new Anchor(`/p/${id}/`);
+    this.innerText = [headerText, caption].join("\n");
+    this.dataset = {};
+    const classes = new Set();
+    this.classList = {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name)
+    };
+    this.header = { querySelectorAll: () => headerText ? [{
+      textContent: headerText,
+      getAttribute: () => null,
+      getBoundingClientRect: () => ({ top: 20, width: 50, height: 20 })
+    }] : [] };
+  }
+
+  querySelector(selector) { return selector === "header" ? this.header : this.link; }
+  querySelectorAll() { return []; }
+  getBoundingClientRect() { return { top: 0, width: 400, height: 400 }; }
+  removeAttribute() {}
+}
+
+function createFeed(articles, viewport = {}) {
+  const context = vm.createContext({
+    location: new URL("https://www.instagram.com/"),
+    document: { querySelectorAll: () => articles },
+    HTMLElement: Article,
+    HTMLAnchorElement: Anchor,
+    MutationObserver: class {},
+    window: viewport,
+    URL
+  });
+  vm.runInContext(source, context);
+  return (script = "processArticles()") => vm.runInContext(script, context);
+}
+
+test("a late permalink keeps its cap slot, including an earlier duplicate", () => {
+  const pending = new Article(null);
+  const articles = [pending, ...Array.from({ length: 39 }, (_, i) => new Article(i))];
+  const scan = createFeed(articles);
+  scan();
+  pending.link = new Anchor("/p/late/");
+  const duplicate = new Article("late");
+  const extra = new Article("extra");
+  articles.unshift(duplicate);
+  articles.push(extra);
+  scan();
+  assert.equal(scan("acceptedPostKeysThisVisit.size"), 40);
+  assert(pending.classList.contains("igfo-kept"));
+  assert(duplicate.classList.contains("igfo-kept"));
+  assert(extra.classList.contains("igfo-hidden"));
+});
+
+test("a sponsored header is blocked and the same wording in a caption is kept", () => {
+  const sponsored = new Article(1, "Sponsored");
+  const followed = new Article(2, "", "Sponsored a runner in the local marathon");
+  createFeed([sponsored, followed])();
+  assert(sponsored.classList.contains("igfo-hidden"));
+  assert(followed.classList.contains("igfo-kept"));
+});
+
+test("resizing capped Home queues only a cap notice check", () => {
+  let resizeCallback;
+  const scan = createFeed([], { setTimeout: (callback) => { resizeCallback = callback; return 1; } });
+  scan(`
+    for (let i = 0; i < 40; i++) acceptedPostKeysThisVisit.add(String(i));
+    queueScan = (options) => { globalThis.resizeScan = JSON.stringify(options); };
+    handleViewportChange();
+  `);
+  resizeCallback();
+  assert.equal(scan("resizeScan"), '{"end":true}');
+});
