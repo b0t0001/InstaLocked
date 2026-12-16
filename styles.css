@@ -1,0 +1,303 @@
+/*
+ * Force Instagram's main dark surfaces to true jet black without filtering
+ * media, icons, or text. Instagram uses these variables throughout Home,
+ * Messages, Profile, and most other SPA routes.
+ */
+:root,
+html {
+  --ig-primary-background: 0, 0, 0 !important;
+  --ig-secondary-background: 0, 0, 0 !important;
+  --ig-elevated-background: 0, 0, 0 !important;
+  --ig-highlight-background: 0, 0, 0 !important;
+  --ig-modal-background: 0, 0, 0 !important;
+  background-color: #000000 !important;
+}
+
+html,
+body,
+body > div,
+main,
+[role="main"],
+nav,
+[role="navigation"] {
+  background-color: #000000 !important;
+}
+
+/*
+ * Extension-owned startup cover. It prevents Instagram's colored splash from
+ * ever reaching the screen, while leaving the real page completely unfiltered
+ * underneath. content.js removes it only after the app shell has settled.
+ */
+#igfo-startup-cover {
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #000000 !important;
+  color: #ffffff !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  transition: opacity 180ms linear !important;
+  contain: strict !important;
+}
+
+#igfo-startup-cover.igfo-startup-cover-leaving {
+  opacity: 0 !important;
+}
+
+#igfo-startup-instagram-mark {
+  width: 72px !important;
+  height: 72px !important;
+  color: #ffffff !important;
+}
+
+#igfo-startup-instagram-mark rect,
+#igfo-startup-instagram-mark circle:first-of-type {
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.55 !important;
+}
+
+#igfo-startup-instagram-mark circle:last-of-type {
+  fill: currentColor !important;
+  stroke: none !important;
+}
+
+
+/*
+ * Instagram's actual SPA progress element, identified by the privacy-safe
+ * diagnostic: a 2–5px top-edge gradient wider than 2.5 viewports. JavaScript
+ * adds this class only after that exact geometric test passes.
+ */
+.igfo-native-route-progress {
+  filter: grayscale(1) saturate(0) !important;
+}
+
+
+/*
+ * content.js identifies only the tiny red unread badge itself. Setting the
+ * fill directly is more reliable than filtering Instagram's outer navigation
+ * control, and it keeps nearby icons and profile thumbnails in full color.
+ */
+.igfo-neutral-unread-badge {
+  background: #8a8a8a !important;
+  background-color: #8a8a8a !important;
+  background-image: none !important;
+  border-color: #8a8a8a !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  filter: grayscale(1) saturate(0) !important;
+}
+
+.igfo-neutral-unread-badge::before,
+.igfo-neutral-unread-badge::after {
+  background-color: #8a8a8a !important;
+  border-color: #8a8a8a !important;
+}
+
+/*
+ * Prevent a first-paint flash of Instagram's colored Story gradients. These
+ * selectors exist from document_start, so dynamically inserted Story controls
+ * are neutralized before content.js has time to add its helper classes.
+ * Images are deliberately excluded, leaving profile thumbnails in full color.
+ */
+:is(
+  a[href^="/stories/"],
+  a[href*="instagram.com/stories/"],
+  button[aria-label*="story" i],
+  [role="button"][aria-label*="story" i],
+  [aria-label*="story by" i]
+) canvas {
+  filter: grayscale(1) saturate(0) !important;
+}
+
+:is(
+  a[href^="/stories/"],
+  a[href*="instagram.com/stories/"],
+  button[aria-label*="story" i],
+  [role="button"][aria-label*="story" i],
+  [aria-label*="story by" i]
+) svg defs linearGradient stop {
+  stop-color: #858585 !important;
+}
+
+:is(
+  a[href^="/stories/"],
+  a[href*="instagram.com/stories/"],
+  button[aria-label*="story" i],
+  [role="button"][aria-label*="story" i],
+  [aria-label*="story by" i]
+) svg :is(circle, path)[stroke]:not([stroke="none"]) {
+  stroke: #858585 !important;
+}
+
+:is(
+  a[href^="/stories/"],
+  a[href*="instagram.com/stories/"],
+  button[aria-label*="story" i],
+  [role="button"][aria-label*="story" i],
+  [aria-label*="story by" i]
+) :is(
+  [style*="linear-gradient" i],
+  [style*="radial-gradient" i]
+) {
+  background-image: none !important;
+  background-color: #858585 !important;
+}
+
+/* Elements managed by the extension. */
+.igfo-hidden {
+  display: none !important;
+}
+
+/* Keep content from flashing while the initial scan or saved-state lookup runs. */
+html.igfo-active.igfo-state-pending main article,
+html.igfo-active:not(.igfo-feed-finished) main article:not(.igfo-kept):not(.igfo-hidden) {
+  visibility: hidden !important;
+}
+
+/*
+ * While a locked Home route is loading, retain article geometry but keep every
+ * post invisible. content.js measures the real feed column from that geometry,
+ * waits for the Home shell to settle, and only then adds igfo-home-lock-ready.
+ * This prevents both post flashes and a completion card appearing over the old
+ * Messages/Profile DOM.
+ */
+html.igfo-feed-finished main article,
+html.igfo-feed-finished main article.igfo-hidden {
+  visibility: hidden !important;
+}
+
+html.igfo-active.igfo-feed-finished.igfo-home-lock-ready main article,
+html.igfo-active.igfo-feed-finished.igfo-home-lock-ready main article.igfo-hidden {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+html.igfo-active.igfo-feed-finished,
+html.igfo-active.igfo-feed-finished body {
+  overflow-y: hidden !important;
+  overscroll-behavior-y: none !important;
+}
+
+/*
+ * Story thumbnails stay fully colored. Only the surface Instagram uses to
+ * draw the ring is neutralized. These classes are added by content.js only to
+ * story controls, avoiding broad filters on images or the rest of the page.
+ */
+.igfo-story-ring-canvas {
+  filter: grayscale(1) saturate(0) !important;
+}
+
+.igfo-story-ring-stop {
+  stop-color: #858585 !important;
+}
+
+.igfo-story-ring-shape {
+  stroke: #858585 !important;
+}
+
+.igfo-story-ring-background {
+  background-image: none !important;
+  background-color: #858585 !important;
+}
+
+#igfo-end-card {
+  display: none !important;
+  position: fixed !important;
+  z-index: 1000 !important;
+  top: var(--igfo-end-card-top, 190px) !important;
+  left: var(--igfo-end-card-left, 50%) !important;
+  transform: translateX(-50%) !important;
+  box-sizing: border-box;
+  width: min(calc(100% - 48px), var(--igfo-end-card-width, 585px));
+  margin: 0 !important;
+  padding: 27px 27px;
+  border: 2px solid rgba(128, 128, 128, 0.42);
+  border-radius: 15px;
+  background: #111111 !important;
+  color: #ffffff !important;
+  text-align: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html.igfo-active.igfo-feed-finished.igfo-home-lock-ready:not(.igfo-route-transitioning) #igfo-end-card {
+  display: block !important;
+}
+
+#igfo-end-card strong {
+  display: block;
+  font-size: 23px;
+  line-height: 1.35;
+}
+
+#igfo-end-card p {
+  margin: 8px 0 0;
+  color: #9a9a9a !important;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+#igfo-end-card p:empty {
+  display: none;
+}
+
+
+/*
+ * Firefox for Android and other narrow/touch layouts. Desktop dimensions stay
+ * unchanged; only the completion card is made viewport-safe on mobile.
+ */
+@media (max-width: 900px), (pointer: coarse) {
+  #igfo-end-card {
+    top: max(
+      var(--igfo-end-card-top, 120px),
+      calc(env(safe-area-inset-top, 0px) + 12px)
+    ) !important;
+    width: min(
+      calc(100% - 24px),
+      var(--igfo-end-card-width, calc(100% - 24px))
+    );
+    max-height: calc(100vh - 24px);
+    padding: 22px 18px;
+    border-radius: 13px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #igfo-end-card strong {
+    font-size: 21px;
+  }
+
+  #igfo-end-card p {
+    font-size: 16px;
+  }
+}
+
+
+/* V1.2.1: non-blocking 40-post cap notice. The first 40 posts stay scrollable;
+ * refreshing the page resets the in-memory counter. */
+html.igfo-active.igfo-cap-reached #igfo-end-card {
+  display: block !important;
+  top: auto !important;
+  bottom: 24px !important;
+  left: 50% !important;
+  width: min(calc(100% - 32px), 520px) !important;
+  padding: 16px 20px !important;
+  pointer-events: none !important;
+}
+
+html.igfo-active.igfo-cap-reached #igfo-end-card strong {
+  font-size: 18px !important;
+}
+
+html.igfo-active.igfo-cap-reached #igfo-end-card p {
+  font-size: 15px !important;
+  margin-top: 4px !important;
+}
