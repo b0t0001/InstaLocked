@@ -107,7 +107,7 @@ svg[title="Verified" i] {
   filter: grayscale(1) !important;
 }
 
-.igfo-notification-popup {
+[role="tooltip"]:has([aria-label="Relationships" i]) {
   display: none !important;
 }
 

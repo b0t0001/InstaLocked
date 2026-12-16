@@ -150,26 +150,22 @@ test("startup retries once the document root exists and marks Home active", () =
   `), true);
 });
 
-test("a wide red count pill qualifies near Notifications only", () => {
-  const scan = createFeed([]);
+test("opening Stories preserves Home post visibility and the current cap", () => {
+  const scan = createFeed([new Article(1)]);
+  scan();
   assert.equal(scan(`
-    const pill = new HTMLElement(1);
-    pill.closest = () => null;
-    pill.textContent = "1";
-    pill.getBoundingClientRect = () => ({
-      width: 53, height: 37, top: 459, left: 67, right: 120
-    });
-    window.getComputedStyle = () => ({
-      backgroundColor: "rgb(255, 39, 76)", borderRadius: "18px"
-    });
-    const heart = { top: 470, height: 24, left: 28, right: 52 };
-    globalThis.Element = HTMLElement;
-    document.elementsFromPoint = (x) => x >= 67 ? [pill] : [];
-    hideNotificationPopup({ getBoundingClientRect: () => ({ ...heart, width: 24 }) });
-    pill.classList.contains("igfo-notification-popup") &&
-      isRedNotificationPopup(pill, heart) &&
-      !isRedNotificationPopup(pill, { ...heart, top: 200 }) &&
-      hasRedPopupPaint({ backgroundImage: "linear-gradient(color(srgb 1 0.1 0.3), rgb(230, 30, 70))" });
+    document.documentElement = { classList: { toggle() {}, remove() {} } };
+    removeEndCard = () => {};
+    let clears = 0;
+    revealManagedElements = () => { clears += 1; };
+    location.pathname = "/stories/friend/1/";
+    setPageState();
+    location.pathname = "/";
+    setPageState();
+    const preserved = clears === 0 && acceptedPostKeysThisVisit.size === 1;
+    location.pathname = "/direct/inbox/";
+    setPageState();
+    preserved && clears === 1;
   `), true);
 });
 
