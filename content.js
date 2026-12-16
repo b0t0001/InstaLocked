@@ -1904,6 +1904,19 @@ function mutationTouchesFeed(record) {
       (node instanceof Element && node.contains(article))
     ));
 
+    // A remounted post can otherwise be blank until the debounced scan runs.
+    if (
+      wholeArticleChanged &&
+      completionStateReady &&
+      !feedLocked &&
+      isHomePage() &&
+      article.isConnected &&
+      article.matches("main article:not(article article)") &&
+      acceptedPostKeysThisVisit.has(articleKey(article))
+    ) {
+      keepElement(article);
+    }
+
     if (
       wholeArticleChanged ||
       mutationMayChangeArticleClassification(record, article)
