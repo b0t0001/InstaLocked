@@ -112,22 +112,9 @@ svg[title="Verified" i] {
   pointer-events: none !important;
 }
 
-main article :is(
-  button[aria-label^="repost" i],
-  [role="button"][aria-label^="repost" i],
-  button:has(svg[aria-label^="repost" i]),
-  [role="button"]:has(svg[aria-label^="repost" i]),
-  svg[aria-label^="repost" i]
-),
-main article :is(
-  button[aria-label^="repost" i],
-  [role="button"][aria-label^="repost" i],
-  button:has(svg[aria-label^="repost" i]),
-  [role="button"]:has(svg[aria-label^="repost" i]),
-  svg[aria-label^="repost" i]
-) * {
-  animation: none !important;
-  transition: none !important;
+.igfo-repost-attribution,
+main article :is([aria-label^="Reposted by " i], [title^="Reposted by " i]) {
+  display: none !important;
 }
 
 /*

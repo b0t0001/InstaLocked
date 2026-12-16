@@ -538,6 +538,28 @@ function classifyArticleContent(article, key) {
   return reason;
 }
 
+function hideRepostAttribution(article) {
+  const header = article.querySelector("header");
+  if (!header) return;
+
+  for (const label of header.querySelectorAll("span")) {
+    const text = normalizeText(label.textContent);
+    if (!/^(?:reposted by .+|.+ reposted(?: this(?: post| reel)?)?)$/.test(text)) continue;
+
+    let row = label;
+    // Include avatars beside the label without hiding the rest of the header.
+    while (
+      row.parentElement &&
+      row.parentElement !== header &&
+      normalizeText(row.parentElement.textContent) === text &&
+      !row.parentElement.querySelector("button, [role='button']")
+    ) {
+      row = row.parentElement;
+    }
+    row.classList.add("igfo-repost-attribution");
+  }
+}
+
 function processArticles() {
   const articles = Array.from(document.querySelectorAll("main article:not(article article)"));
 
@@ -582,6 +604,8 @@ function processArticles() {
       hideElement(article, blockedReason);
       return;
     }
+
+    hideRepostAttribution(article);
 
     // Instagram can briefly mount two article wrappers for the same carousel
     // during a media transition. Keep both wrappers visually stable, but count

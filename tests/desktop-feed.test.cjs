@@ -170,3 +170,21 @@ test("a wide red count pill qualifies near Notifications only", () => {
       !looksLikeRedUnreadBadge(pill, { ...heart, top: 200 });
   `), true);
 });
+
+test("repost attribution hides its avatar row without hiding the post header", () => {
+  const scan = createFeed([]);
+  assert.equal(scan(`
+    const article = new HTMLElement(1);
+    const header = { querySelectorAll: () => [label] };
+    const row = {
+      textContent: "Reposted by a_friend",
+      parentElement: header,
+      querySelector: () => null,
+      classList: { add: (name) => { row.hidden = name === "igfo-repost-attribution"; } }
+    };
+    const label = { textContent: row.textContent, parentElement: row };
+    article.header = header;
+    hideRepostAttribution(article);
+    row.hidden;
+  `), true);
+});
