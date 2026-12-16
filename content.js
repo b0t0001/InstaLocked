@@ -1917,6 +1917,16 @@ function mutationTouchesFeed(record) {
       (node instanceof Element && node.contains(article))
     ));
 
+    // Restore admitted posts before paint when Instagram replaces their wrappers.
+    if (
+      wholeArticleChanged &&
+      completionStateReady &&
+      !feedLocked &&
+      article.isConnected &&
+      article.matches("main article:not(article article)") &&
+      acceptedPostKeysThisVisit.has(articleKey(article))
+    ) keepElement(article);
+
     if (
       wholeArticleChanged ||
       mutationMayChangeArticleClassification(record, article)
@@ -2069,12 +2079,21 @@ const observer = new MutationObserver((records) => {
   let badgesChanged = false;
   const storyRoots = [];
   const onHomePage = isHomePage();
+  const onStoryPage = isStoryViewerPage();
 
   for (const record of records) {
     if (onHomePage && mutationTouchesFeed(record)) feedChanged = true;
-    if (onHomePage && mutationMayContainRemovableModule(record)) modulesChanged = true;
+    if ((onHomePage || onStoryPage) && mutationMayContainRemovableModule(record)) {
+      modulesChanged = true;
+    }
     if (mutationMayContainBadgeUI(record)) badgesChanged = true;
     storyRoots.push(...storyRootsFromMutation(record));
+  }
+
+  // Instagram can mount recommendations behind the Story viewer in the same frame.
+  if (onStoryPage && modulesChanged && document.body) {
+    removeRecommendationModules();
+    removeSuggestionSidebar();
   }
 
   const urlChanged = watchUrlChanges();
@@ -2085,7 +2104,7 @@ const observer = new MutationObserver((records) => {
     storyRoots
   });
 
-  if (!urlChanged && (feedChanged || modulesChanged)) {
+  if (!urlChanged && onHomePage && (feedChanged || modulesChanged)) {
     queueScan({
       feed: feedChanged,
       modules: modulesChanged,

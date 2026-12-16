@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>InstaLocked desktop regression fixture</title>
+<style>
+  body { margin: 0; color: white; }
+  nav { position: fixed; inset: 0 0 auto; z-index: 10; padding: 12px; }
+  main { margin: 70px auto; width: 440px; }
+  article { min-height: 240px; padding: 10px; }
+  .media { height: 180px; background: steelblue; }
+  #panel { position: fixed; inset: 60px 0 0; z-index: 5; background: #222; padding: 20px; }
+</style>
+<nav aria-label="Navigation">
+  <button id="home">Home</button>
+  <button id="notifications" aria-label="Notifications">Notifications</button>
+  <button id="messages">Messages</button>
+  <button id="reels">Reels</button>
+  <button id="stories">Open story</button>
+  <button id="close" hidden>Close</button>
+</nav>
+<main id="feed"></main>
+<section id="panel" hidden></section>
+<script>
+  const feed = document.getElementById("feed");
+  const panel = document.getElementById("panel");
+  const close = document.getElementById("close");
+  const template = [
+    '<article data-post="ad"><header><span>Sponsored</span></header><div class="media"></div></article>',
+    ...Array.from({ length: 44 }, (_, i) =>
+      `<article data-post="${i}"><header><a href="/p/friend-${i}/">Friend ${i}</a></header><div class="media"></div></article>`)
+  ].join("");
+  feed.innerHTML = template;
+
+  function route(path, label = "") {
+    history.pushState({}, "", path);
+    const isStory = path.startsWith("/stories/");
+    feed.hidden = Boolean(label) && !isStory;
+    panel.hidden = !label;
+    panel.textContent = label;
+    close.hidden = !label;
+  }
+
+  document.getElementById("home").onclick = () => route("/");
+  document.getElementById("notifications").onclick = () => {
+    panel.hidden = false;
+    panel.textContent = "Notifications";
+    close.hidden = false;
+  };
+  document.getElementById("messages").onclick = () => route("/direct/inbox/", "Messages");
+  document.getElementById("reels").onclick = () => route("/reels/", "Reels");
+  document.getElementById("stories").onclick = () => {
+    route("/stories/friend/1/", "Story viewer");
+    const recommendations = document.createElement("aside");
+    recommendations.id = "recommendations";
+    recommendations.style.cssText = "position:fixed;right:20px;top:95px;width:250px;min-height:100px;z-index:8";
+    recommendations.innerHTML = "<h2>Suggested for you</h2><p>Suggested account</p>";
+    document.body.append(recommendations);
+  };
+  close.onclick = () => {
+    if (location.pathname.startsWith("/stories/")) {
+      // Model Instagram replacing the feed nodes while closing the viewer.
+      feed.innerHTML = template;
+      document.getElementById("recommendations")?.remove();
+    }
+    route("/");
+  };
+
+  window.framesObserved = [];
+  requestAnimationFrame(function sample() {
+    const first = feed.querySelector('[data-post="0"]');
+    const visible = (element) => {
+      const style = getComputedStyle(element);
+      return element.getClientRects().length > 0 && style.visibility === "visible" && Number(style.opacity) > 0;
+    };
+    window.framesObserved.push({
+      path: location.pathname,
+      panel: panel.hidden ? "" : panel.textContent,
+      admitted: visible(first),
+      sponsored: visible(feed.querySelector('[data-post="ad"]')),
+      overCap: visible(feed.querySelector('[data-post="40"]')),
+      popup: [...document.querySelectorAll('[role="tooltip"]')].some(visible),
+      recommendations: [...document.querySelectorAll("#recommendations")].some(visible)
+    });
+    requestAnimationFrame(sample);
+  });
+
+  setTimeout(() => {
+    const popup = document.createElement("div");
+    popup.setAttribute("role", "tooltip");
+    popup.innerHTML = '<span aria-label="Relationships">1</span>';
+    popup.style.cssText = "position:fixed;left:120px;top:70px;background:red;z-index:9";
+    document.body.append(popup);
+  }, 1000);
+</script>

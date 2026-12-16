@@ -24,6 +24,8 @@ This repository targets Firefox desktop. Android maintenance is out of scope.
 
 ## Testing
 
+Follow [TESTING.md](TESTING.md) for the desktop release gate, real Firefox interaction suite, and evidence requirements. Reproduce visual regressions in Firefox before changing behavior when representative markup is available. Distinguish controlled Firefox results from live Instagram verification.
+
 1. Run `node --check content.js` and `node --test tests/desktop-feed.test.cjs` from PowerShell. Parse the manifest with `Get-Content -Raw manifest.json | ConvertFrom-Json` and confirm that its JS and CSS entries exist.
 2. On Firefox desktop, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json`. Reload the temporary add-on after edits, then fully reload the Instagram tab.
 3. At Home, check followed posts remain visible and available sponsored, suggested, header-level Follow, and recommendation examples are hidden. Check the right sidebar on a wide layout. Page through a photo or video carousel and confirm the same post stays visible. A caught-up marker or a stalled loader below the cap should leave the visit open.
@@ -31,4 +33,4 @@ This repository targets Firefox desktop. Android maintenance is out of scope.
 5. Check cold startup, profiles, search, notifications, the Messages inbox, and opening, paging, and closing Stories. Verify navigation, grayscale rings, colored avatars and media, neutral unread badges, and black surfaces. Check Firefox's console for content-script errors.
 6. Record Firefox version, Instagram language, and any feed conditions that could not be exercised.
 
-The Node checks use synthetic DOM data. The Firefox checks require a live Instagram session and representative feed content.
+The manual Instagram checks above require a live session and representative feed content.
