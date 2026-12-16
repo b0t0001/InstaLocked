@@ -1241,7 +1241,12 @@ function looksLikeRedUnreadBadge(element, notificationAnchor) {
     color.blue <= 170;
   if (!redDominant) return false;
 
-  const text = normalizeText(element.textContent);
+  let text = normalizeText(element.innerText ?? element.textContent);
+  if (rect.width > 42) {
+    for (const icon of element.querySelectorAll("svg title")) {
+      text = text.replace(normalizeText(icon.textContent), "").trim();
+    }
+  }
   if (text && !/^\d{1,3}\+?$/.test(text)) return false;
 
   const radiusText = style.borderTopLeftRadius || style.borderRadius || "";
@@ -1295,6 +1300,27 @@ function markRedBadgesInside(root, notificationAnchor, seen) {
   return marked;
 }
 
+function hideNotificationPopup(anchor) {
+  const rect = anchor.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || rect.width > 140) return;
+
+  // Instagram can mount the popup outside the notification control's subtree.
+  const center = rect.top + rect.height / 2;
+  const seen = new Set();
+  for (const offset of [8, 24, 42, 60]) {
+    for (const vertical of [0, -12, 12]) {
+      const hit = document.elementFromPoint(rect.right + offset, center + vertical);
+      for (let node = hit; node && !seen.has(node); node = node.parentElement) {
+        seen.add(node);
+        if (node.getBoundingClientRect().width > 42 && looksLikeRedUnreadBadge(node, rect)) {
+          node.classList.add(NOTIFICATION_POPUP_CLASS);
+          return;
+        }
+      }
+    }
+  }
+}
+
 function markNotificationAndMessageBadges() {
   // Instagram places the accessible Notifications/Messages label on nested
   // SVGs or spans, while the red badge is often a sibling several wrappers
@@ -1322,6 +1348,7 @@ function markNotificationAndMessageBadges() {
     const notificationAnchor = /\bnotifications?\b/.test(semanticAlertText(target))
       ? target.getBoundingClientRect()
       : null;
+    if (notificationAnchor) hideNotificationPopup(target);
     const seen = new Set();
     let node = target;
 
@@ -2025,6 +2052,22 @@ function mutationMayContainBadgeUI(record) {
   });
 }
 
+function hideNewNotificationPopup(record) {
+  for (const node of record.addedNodes) {
+    if (!(node instanceof HTMLElement) || !node.isConnected || node.closest("main, article")) continue;
+    if (node.textContent.length > 80) continue;
+    const text = normalizeText(node.innerText);
+    if (!/^\d{1,3}\+?$/.test(text)) continue;
+
+    const anchor = document.querySelector('svg[aria-label*="notification" i], [aria-label="Notifications" i]');
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    if (node.getBoundingClientRect().width > 42 && looksLikeRedUnreadBadge(node, rect)) {
+      node.classList.add(NOTIFICATION_POPUP_CLASS);
+    }
+  }
+}
+
 function storyRootsFromMutation(record) {
   const roots = [];
   const changedNodes = [...record.addedNodes, ...record.removedNodes];
@@ -2088,6 +2131,7 @@ const observer = new MutationObserver((records) => {
   const storyRoots = [];
 
   for (const record of records) {
+    hideNewNotificationPopup(record);
     if (mutationTouchesFeed(record)) feedChanged = true;
     if (mutationMayContainRemovableModule(record)) modulesChanged = true;
     if (mutationMayContainBadgeUI(record)) badgesChanged = true;
@@ -2125,6 +2169,13 @@ function start() {
   // covered forever.
   ensureStartupCover();
   queueVisualScan({ routeBar: true, badges: true, stories: true });
+  // Catch the independently mounted startup popup without rescanning the feed.
+  for (const delay of [250, 750, 1500, 3000, 6000]) {
+    window.setTimeout(() => {
+      const anchor = document.querySelector('svg[aria-label*="notification" i], [aria-label="Notifications" i]');
+      if (anchor) hideNotificationPopup(anchor);
+    }, delay);
+  }
   window.setTimeout(() => {
     if (appReadyTimer !== null) {
       window.clearTimeout(appReadyTimer);

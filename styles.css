@@ -108,8 +108,7 @@ svg[title="Verified" i] {
 }
 
 .igfo-notification-popup {
-  visibility: hidden !important;
-  pointer-events: none !important;
+  display: none !important;
 }
 
 .igfo-repost-attribution,

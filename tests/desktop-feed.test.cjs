@@ -164,7 +164,10 @@ test("a wide red count pill qualifies near Notifications only", () => {
     });
     const heart = { top: 470, height: 24, left: 28, right: 52 };
     globalThis.Element = HTMLElement;
-    markRedBadgesInside(pill, heart, new Set()) === 1 &&
+    document.elementFromPoint = (x) => x >= 67 ? pill : null;
+    hideNotificationPopup({ getBoundingClientRect: () => ({ ...heart, width: 24 }) });
+    pill.classList.contains("igfo-notification-popup") &&
+      markRedBadgesInside(pill, heart, new Set()) === 1 &&
       pill.classList.contains("igfo-notification-popup") &&
       !looksLikeRedUnreadBadge(pill) &&
       !looksLikeRedUnreadBadge(pill, { ...heart, top: 200 });
