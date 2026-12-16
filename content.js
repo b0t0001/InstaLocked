@@ -43,6 +43,7 @@ const SETTINGS = Object.freeze({
 const HIDDEN_CLASS = "igfo-hidden";
 const KEPT_CLASS = "igfo-kept";
 const NEUTRAL_UNREAD_BADGE_CLASS = "igfo-neutral-unread-badge";
+const NOTIFICATION_POPUP_CLASS = "igfo-notification-popup";
 const NATIVE_ROUTE_BAR_CLASS = "igfo-native-route-progress";
 const STARTUP_COVER_ID = "igfo-startup-cover";
 const END_CARD_ID = "igfo-end-card";
@@ -1251,15 +1252,19 @@ function isNotificationOrMessageSemantic(element) {
   );
 }
 
-function markRedBadgesInside(root, notificationAnchor) {
+function markRedBadgesInside(root, notificationAnchor, seen) {
   if (!(root instanceof Element)) return 0;
 
   let marked = 0;
   const candidates = [root, ...root.querySelectorAll("div, span")];
 
   candidates.forEach((candidate) => {
+    if (seen.has(candidate)) return;
+    seen.add(candidate);
     if (!looksLikeRedUnreadBadge(candidate, notificationAnchor)) return;
-    candidate.classList.add(NEUTRAL_UNREAD_BADGE_CLASS);
+    candidate.classList.add(candidate.getBoundingClientRect().width > 42
+      ? NOTIFICATION_POPUP_CLASS
+      : NEUTRAL_UNREAD_BADGE_CLASS);
     marked += 1;
   });
 
@@ -1289,15 +1294,17 @@ function markNotificationAndMessageBadges() {
     });
 
   semanticTargets.forEach((target) => {
+    if (target.closest("article")) return;
     const notificationAnchor = /\bnotifications?\b/.test(semanticAlertText(target))
       ? target.getBoundingClientRect()
       : null;
+    const seen = new Set();
     let node = target;
 
     // The notification dot and the wider count pill can live in different wrappers.
     for (let depth = 0; node && depth < 7; depth += 1) {
       if (node.matches("body, html")) break;
-      if (markRedBadgesInside(node, notificationAnchor) > 0 && !notificationAnchor) break;
+      if (markRedBadgesInside(node, notificationAnchor, seen) > 0 && !notificationAnchor) break;
       node = node.parentElement;
     }
   });
@@ -1903,19 +1910,6 @@ function mutationTouchesFeed(record) {
       node === article ||
       (node instanceof Element && node.contains(article))
     ));
-
-    // A remounted post can otherwise be blank until the debounced scan runs.
-    if (
-      wholeArticleChanged &&
-      completionStateReady &&
-      !feedLocked &&
-      isHomePage() &&
-      article.isConnected &&
-      article.matches("main article:not(article article)") &&
-      acceptedPostKeysThisVisit.has(articleKey(article))
-    ) {
-      keepElement(article);
-    }
 
     if (
       wholeArticleChanged ||

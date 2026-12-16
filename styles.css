@@ -107,6 +107,29 @@ svg[title="Verified" i] {
   filter: grayscale(1) !important;
 }
 
+.igfo-notification-popup {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+main article :is(
+  button[aria-label^="repost" i],
+  [role="button"][aria-label^="repost" i],
+  button:has(svg[aria-label^="repost" i]),
+  [role="button"]:has(svg[aria-label^="repost" i]),
+  svg[aria-label^="repost" i]
+),
+main article :is(
+  button[aria-label^="repost" i],
+  [role="button"][aria-label^="repost" i],
+  button:has(svg[aria-label^="repost" i]),
+  [role="button"]:has(svg[aria-label^="repost" i]),
+  svg[aria-label^="repost" i]
+) * {
+  animation: none !important;
+  transition: none !important;
+}
+
 /*
  * Prevent a first-paint flash of Instagram's colored Story gradients. These
  * selectors exist from document_start, so dynamically inserted Story controls

@@ -163,29 +163,10 @@ test("a wide red count pill qualifies near Notifications only", () => {
       backgroundColor: "rgb(255, 39, 76)", borderRadius: "18px"
     });
     const heart = { top: 470, height: 24, left: 28, right: 52 };
-    looksLikeRedUnreadBadge(pill, heart) &&
+    globalThis.Element = HTMLElement;
+    markRedBadgesInside(pill, heart, new Set()) === 1 &&
+      pill.classList.contains("igfo-notification-popup") &&
       !looksLikeRedUnreadBadge(pill) &&
       !looksLikeRedUnreadBadge(pill, { ...heart, top: 200 });
-  `), true);
-});
-
-test("a remounted admitted post becomes visible before the next feed scan", () => {
-  const scan = createFeed([new Article(1)]);
-  scan();
-  assert.equal(scan(`
-    globalThis.Element = HTMLElement;
-    completionStateReady = true;
-    const remounted = new HTMLElement(1);
-    const unknown = new HTMLElement(2);
-    for (const article of [remounted, unknown]) {
-      article.isConnected = true;
-      article.contains = (node) => node === article;
-      article.closest = (selector) => selector === "article" ? article : null;
-      article.matches = (selector) => selector.startsWith("main article") || selector === "article";
-    }
-    mutationTouchesFeed({
-      target: remounted, addedNodes: [remounted, unknown], removedNodes: []
-    });
-    remounted.classList.contains("igfo-kept") && !unknown.classList.contains("igfo-kept");
   `), true);
 });
