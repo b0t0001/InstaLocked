@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "InstaLocked",
-  "version": "1.2.9",
+  "version": "1.2.13",
   "description": "Shows followed-account Instagram Home posts with a 40-post cap per refresh while hiding sponsored, suggested, and non-followed posts.",
   "content_scripts": [
     {

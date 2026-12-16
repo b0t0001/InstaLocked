@@ -164,13 +164,12 @@ test("a wide red count pill qualifies near Notifications only", () => {
     });
     const heart = { top: 470, height: 24, left: 28, right: 52 };
     globalThis.Element = HTMLElement;
-    document.elementFromPoint = (x) => x >= 67 ? pill : null;
+    document.elementsFromPoint = (x) => x >= 67 ? [pill] : [];
     hideNotificationPopup({ getBoundingClientRect: () => ({ ...heart, width: 24 }) });
     pill.classList.contains("igfo-notification-popup") &&
-      markRedBadgesInside(pill, heart, new Set()) === 1 &&
-      pill.classList.contains("igfo-notification-popup") &&
-      !looksLikeRedUnreadBadge(pill) &&
-      !looksLikeRedUnreadBadge(pill, { ...heart, top: 200 });
+      isRedNotificationPopup(pill, heart) &&
+      !isRedNotificationPopup(pill, { ...heart, top: 200 }) &&
+      hasRedPopupPaint({ backgroundImage: "linear-gradient(color(srgb 1 0.1 0.3), rgb(230, 30, 70))" });
   `), true);
 });
 

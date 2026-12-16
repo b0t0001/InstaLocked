@@ -1197,28 +1197,18 @@ function parseCssColor(value) {
   };
 }
 
-function looksLikeRedUnreadBadge(element, notificationAnchor) {
+function looksLikeRedUnreadBadge(element) {
   if (!(element instanceof HTMLElement)) return false;
   if (element.closest("article")) return false;
 
   const rect = element.getBoundingClientRect();
   if (
     rect.width < 3 ||
+    rect.width > 42 ||
     rect.height < 3 ||
     rect.height > 42
   ) {
     return false;
-  }
-
-  if (rect.width > 42) {
-    if (!notificationAnchor || rect.width > 96) return false;
-    const badgeCenter = rect.top + rect.height / 2;
-    const anchorCenter = notificationAnchor.top + notificationAnchor.height / 2;
-    if (
-      Math.abs(badgeCenter - anchorCenter) > 32 ||
-      rect.left > notificationAnchor.right + 64 ||
-      rect.right < notificationAnchor.left - 16
-    ) return false;
   }
 
   const style = window.getComputedStyle(element);
@@ -1241,12 +1231,7 @@ function looksLikeRedUnreadBadge(element, notificationAnchor) {
     color.blue <= 170;
   if (!redDominant) return false;
 
-  let text = normalizeText(element.innerText ?? element.textContent);
-  if (rect.width > 42) {
-    for (const icon of element.querySelectorAll("svg title")) {
-      text = text.replace(normalizeText(icon.textContent), "").trim();
-    }
-  }
+  const text = normalizeText(element.innerText ?? element.textContent);
   if (text && !/^\d{1,3}\+?$/.test(text)) return false;
 
   const radiusText = style.borderTopLeftRadius || style.borderRadius || "";
@@ -1281,6 +1266,36 @@ function isNotificationOrMessageSemantic(element) {
   );
 }
 
+function hasRedPopupPaint(style) {
+  const paint = [style.backgroundColor, style.backgroundImage, style.fill].join(" ");
+  const colors = paint.match(/rgba?\([^)]*\)|color\(srgb [^)]*\)/gi) || [];
+  return colors.some((value) => {
+    const color = parseCssColor(value.replace(/^color\(srgb (.*)\)$/i, (_, channels) => {
+      const [rgb, alpha = "1"] = channels.split("/");
+      return `rgba(${rgb.trim().split(/\s+/).map((channel) => Number(channel) * 255).join(",")},${alpha})`;
+    }));
+    return color && color.alpha > 0.15 && color.red >= 160 &&
+      color.red >= color.green + 48 && color.red >= color.blue + 28;
+  });
+}
+
+function isRedNotificationPopup(node, anchor) {
+  if (!(node instanceof Element) || node.closest("main, article")) return false;
+  const rect = node.getBoundingClientRect();
+  const center = anchor.top + anchor.height / 2;
+  if (
+    rect.width < 30 || rect.width > 110 || rect.height < 18 || rect.height > 64 ||
+    rect.left < anchor.right - 2 || rect.left > anchor.right + 84 ||
+    rect.top > center + 24 || rect.bottom < center - 24
+  ) return false;
+
+  const style = window.getComputedStyle(node);
+  return hasRedPopupPaint(style) || ["::before", "::after"].some((pseudo) => {
+    const paint = window.getComputedStyle(node, pseudo);
+    return paint.content !== "normal" && paint.content !== "none" && hasRedPopupPaint(paint);
+  });
+}
+
 function markRedBadgesInside(root, notificationAnchor, seen) {
   if (!(root instanceof Element)) return 0;
 
@@ -1290,11 +1305,12 @@ function markRedBadgesInside(root, notificationAnchor, seen) {
   candidates.forEach((candidate) => {
     if (seen.has(candidate)) return;
     seen.add(candidate);
-    if (!looksLikeRedUnreadBadge(candidate, notificationAnchor)) return;
-    candidate.classList.add(candidate.getBoundingClientRect().width > 42
-      ? NOTIFICATION_POPUP_CLASS
-      : NEUTRAL_UNREAD_BADGE_CLASS);
-    marked += 1;
+    if (notificationAnchor && isRedNotificationPopup(candidate, notificationAnchor)) {
+      candidate.classList.add(NOTIFICATION_POPUP_CLASS);
+    } else if (looksLikeRedUnreadBadge(candidate)) {
+      candidate.classList.add(NEUTRAL_UNREAD_BADGE_CLASS);
+      marked += 1;
+    }
   });
 
   return marked;
@@ -1307,14 +1323,15 @@ function hideNotificationPopup(anchor) {
   // Instagram can mount the popup outside the notification control's subtree.
   const center = rect.top + rect.height / 2;
   const seen = new Set();
-  for (const offset of [8, 24, 42, 60]) {
+  for (const offset of [8, 24, 42, 60, 80, 100]) {
     for (const vertical of [0, -12, 12]) {
-      const hit = document.elementFromPoint(rect.right + offset, center + vertical);
-      for (let node = hit; node && !seen.has(node); node = node.parentElement) {
-        seen.add(node);
-        if (node.getBoundingClientRect().width > 42 && looksLikeRedUnreadBadge(node, rect)) {
-          node.classList.add(NOTIFICATION_POPUP_CLASS);
-          return;
+      for (const hit of document.elementsFromPoint(rect.right + offset, center + vertical)) {
+        for (let node = hit; node && !seen.has(node); node = node.parentElement) {
+          seen.add(node);
+          if (isRedNotificationPopup(node, rect)) {
+            node.classList.add(NOTIFICATION_POPUP_CLASS);
+            return;
+          }
         }
       }
     }
@@ -2056,14 +2073,14 @@ function hideNewNotificationPopup(record) {
   for (const node of record.addedNodes) {
     if (!(node instanceof HTMLElement) || !node.isConnected || node.closest("main, article")) continue;
     if (node.textContent.length > 80) continue;
-    const text = normalizeText(node.innerText);
-    if (!/^\d{1,3}\+?$/.test(text)) continue;
 
     const anchor = document.querySelector('svg[aria-label*="notification" i], [aria-label="Notifications" i]');
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    if (node.getBoundingClientRect().width > 42 && looksLikeRedUnreadBadge(node, rect)) {
-      node.classList.add(NOTIFICATION_POPUP_CLASS);
+    for (const candidate of [node, ...node.querySelectorAll("div, span, svg")]) {
+      if (isRedNotificationPopup(candidate, rect)) {
+        candidate.classList.add(NOTIFICATION_POPUP_CLASS);
+      }
     }
   }
 }
