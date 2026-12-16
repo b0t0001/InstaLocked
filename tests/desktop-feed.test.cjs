@@ -149,3 +149,22 @@ test("startup retries once the document root exists and marks Home active", () =
     homeActive;
   `), true);
 });
+
+test("a wide red count pill qualifies near Notifications only", () => {
+  const scan = createFeed([]);
+  assert.equal(scan(`
+    const pill = new HTMLElement(1);
+    pill.closest = () => null;
+    pill.textContent = "1";
+    pill.getBoundingClientRect = () => ({
+      width: 53, height: 37, top: 459, left: 67, right: 120
+    });
+    window.getComputedStyle = () => ({
+      backgroundColor: "rgb(255, 39, 76)", borderRadius: "18px"
+    });
+    const heart = { top: 470, height: 24, left: 28, right: 52 };
+    looksLikeRedUnreadBadge(pill, heart) &&
+      !looksLikeRedUnreadBadge(pill) &&
+      !looksLikeRedUnreadBadge(pill, { ...heart, top: 200 });
+  `), true);
+});

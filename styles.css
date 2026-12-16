@@ -102,6 +102,11 @@ nav,
   border-color: #8a8a8a !important;
 }
 
+svg[aria-label="Verified" i],
+svg[title="Verified" i] {
+  filter: grayscale(1) !important;
+}
+
 /*
  * Prevent a first-paint flash of Instagram's colored Story gradients. These
  * selectors exist from document_start, so dynamically inserted Story controls

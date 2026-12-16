@@ -1172,7 +1172,7 @@ function parseCssColor(value) {
   };
 }
 
-function looksLikeRedUnreadBadge(element) {
+function looksLikeRedUnreadBadge(element, notificationAnchor) {
   if (!(element instanceof HTMLElement)) return false;
   if (element.closest("article")) return false;
 
@@ -1180,10 +1180,20 @@ function looksLikeRedUnreadBadge(element) {
   if (
     rect.width < 3 ||
     rect.height < 3 ||
-    rect.width > 42 ||
     rect.height > 42
   ) {
     return false;
+  }
+
+  if (rect.width > 42) {
+    if (!notificationAnchor || rect.width > 96) return false;
+    const badgeCenter = rect.top + rect.height / 2;
+    const anchorCenter = notificationAnchor.top + notificationAnchor.height / 2;
+    if (
+      Math.abs(badgeCenter - anchorCenter) > 32 ||
+      rect.left > notificationAnchor.right + 64 ||
+      rect.right < notificationAnchor.left - 16
+    ) return false;
   }
 
   const style = window.getComputedStyle(element);
@@ -1241,14 +1251,14 @@ function isNotificationOrMessageSemantic(element) {
   );
 }
 
-function markRedBadgesInside(root) {
+function markRedBadgesInside(root, notificationAnchor) {
   if (!(root instanceof Element)) return 0;
 
   let marked = 0;
   const candidates = [root, ...root.querySelectorAll("div, span")];
 
   candidates.forEach((candidate) => {
-    if (!looksLikeRedUnreadBadge(candidate)) return;
+    if (!looksLikeRedUnreadBadge(candidate, notificationAnchor)) return;
     candidate.classList.add(NEUTRAL_UNREAD_BADGE_CLASS);
     marked += 1;
   });
@@ -1279,13 +1289,15 @@ function markNotificationAndMessageBadges() {
     });
 
   semanticTargets.forEach((target) => {
+    const notificationAnchor = /\bnotifications?\b/.test(semanticAlertText(target))
+      ? target.getBoundingClientRect()
+      : null;
     let node = target;
 
-    // Stop as soon as a red badge is found. Seven levels is enough to include
-    // Instagram's collapsed sidebar and floating Messages pill without
-    // reaching unrelated page content.
+    // The notification dot and the wider count pill can live in different wrappers.
     for (let depth = 0; node && depth < 7; depth += 1) {
-      if (markRedBadgesInside(node) > 0) break;
+      if (node.matches("body, html")) break;
+      if (markRedBadgesInside(node, notificationAnchor) > 0 && !notificationAnchor) break;
       node = node.parentElement;
     }
   });
