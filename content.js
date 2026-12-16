@@ -2090,10 +2090,11 @@ const observer = new MutationObserver((records) => {
     storyRoots.push(...storyRootsFromMutation(record));
   }
 
-  // Instagram can mount recommendations behind the Story viewer in the same frame.
-  if (onStoryPage && modulesChanged && document.body) {
+  // Recommendations can mount in the same frame as either side of a Story transition.
+  if (modulesChanged && document.body) {
     removeRecommendationModules();
     removeSuggestionSidebar();
+    if (onHomePage) applyStoryPreference();
   }
 
   const urlChanged = watchUrlChanges();
@@ -2104,12 +2105,8 @@ const observer = new MutationObserver((records) => {
     storyRoots
   });
 
-  if (!urlChanged && onHomePage && (feedChanged || modulesChanged)) {
-    queueScan({
-      feed: feedChanged,
-      modules: modulesChanged,
-      end: feedChanged
-    });
+  if (!urlChanged && feedChanged) {
+    queueScan({ feed: true, end: true });
   }
 });
 

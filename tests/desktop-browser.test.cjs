@@ -119,17 +119,30 @@ test("Firefox desktop keeps Home stable through sidebar and Story interactions",
   await click("reels");
   assert.equal(await evaluate("location.pathname"), "/reels/");
   await click("home");
-  await evaluate("window.framesObserved.length = 0");
-  await click("stories");
-  assert.equal(await evaluate("location.pathname"), "/stories/friend/1/");
-  await click("close");
-  assert.equal(await evaluate("location.pathname"), "/");
-  await wheel(420);
-  const frames = JSON.parse(await evaluate("JSON.stringify(window.framesObserved)"));
-  assert(frames.some((frame) => frame.panel === "Story viewer"), "No Story frames observed");
-  assert(frames.some((frame) => frame.path === "/"), "No Home return frames observed");
-  const invalid = frames.find((frame) => !frame.admitted || frame.sponsored || frame.overCap);
-  assert.equal(invalid, undefined, `Feed visibility changed during Stories: ${JSON.stringify(invalid)}`);
-  assert(frames.every((frame) => !frame.recommendations), "Follow recommendations flashed during Stories");
+  const expectedPosts = Array.from({ length: 40 }, (_, index) => String(index));
+  const flashes = [];
+  let lastDepth = -1;
+  for (const distance of [350, 1250, 2400]) {
+    await wheel(distance);
+    const depth = await evaluate("scrollY");
+    assert(depth > lastDepth, "Story round trips must start at distinct scroll depths");
+    lastDepth = depth;
+    await evaluate("window.framesObserved.length = 0");
+
+    await click("stories");
+    assert.equal(await evaluate("location.pathname"), "/stories/friend/1/");
+    await click("close");
+    assert.equal(await evaluate("location.pathname"), "/");
+    await wheel(280);
+
+    const frames = JSON.parse(await evaluate("JSON.stringify(window.framesObserved)"));
+    assert(frames.some((frame) => frame.panel === "Story viewer"), `No Story frames at scrollY ${depth}`);
+    assert(frames.some((frame) => frame.path === "/"), `No Home return frames at scrollY ${depth}`);
+    const invalid = frames.find((frame) =>
+      frame.visiblePosts.join(",") !== expectedPosts.join(",") || frame.recommendations.length
+    );
+    if (invalid) flashes.push({ depth, ...invalid });
+  }
+  assert.deepEqual(flashes, [], "Post visibility or follow recommendations flashed during Stories");
   assert.deepEqual(errors, []);
 });

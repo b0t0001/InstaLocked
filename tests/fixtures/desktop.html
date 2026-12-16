@@ -47,26 +47,30 @@
   };
   document.getElementById("messages").onclick = () => route("/direct/inbox/", "Messages");
   document.getElementById("reels").onclick = () => route("/reels/", "Reels");
-  document.getElementById("stories").onclick = () => {
-    route("/stories/friend/1/", "Story viewer");
+  function mountRecommendations(phase) {
+    document.querySelector("[data-recommendations]")?.remove();
     const recommendations = document.createElement("aside");
-    recommendations.id = "recommendations";
+    recommendations.dataset.recommendations = phase;
     recommendations.style.cssText = "position:fixed;right:20px;top:95px;width:250px;min-height:100px;z-index:8";
     recommendations.innerHTML = "<h2>Suggested for you</h2><p>Suggested account</p>";
     document.body.append(recommendations);
+  }
+  document.getElementById("stories").onclick = () => {
+    route("/stories/friend/1/", "Story viewer");
+    mountRecommendations("enter");
   };
   close.onclick = () => {
-    if (location.pathname.startsWith("/stories/")) {
+    const leavingStory = location.pathname.startsWith("/stories/");
+    if (leavingStory) {
       // Model Instagram replacing the feed nodes while closing the viewer.
       feed.innerHTML = template;
-      document.getElementById("recommendations")?.remove();
     }
     route("/");
+    if (leavingStory) mountRecommendations("exit");
   };
 
   window.framesObserved = [];
   requestAnimationFrame(function sample() {
-    const first = feed.querySelector('[data-post="0"]');
     const visible = (element) => {
       const style = getComputedStyle(element);
       return element.getClientRects().length > 0 && style.visibility === "visible" && Number(style.opacity) > 0;
@@ -74,11 +78,11 @@
     window.framesObserved.push({
       path: location.pathname,
       panel: panel.hidden ? "" : panel.textContent,
-      admitted: visible(first),
-      sponsored: visible(feed.querySelector('[data-post="ad"]')),
-      overCap: visible(feed.querySelector('[data-post="40"]')),
+      visiblePosts: Array.from(feed.querySelectorAll("[data-post]"))
+        .filter(visible).map((post) => post.dataset.post),
       popup: [...document.querySelectorAll('[role="tooltip"]')].some(visible),
-      recommendations: [...document.querySelectorAll("#recommendations")].some(visible)
+      recommendations: Array.from(document.querySelectorAll("[data-recommendations]"))
+        .filter(visible).map((module) => module.dataset.recommendations)
     });
     requestAnimationFrame(sample);
   });
