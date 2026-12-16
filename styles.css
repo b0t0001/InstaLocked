@@ -158,8 +158,8 @@ nav,
 }
 
 /* Keep content from flashing while the initial scan or saved-state lookup runs. */
-html.igfo-active.igfo-state-pending main article,
-html.igfo-active:not(.igfo-feed-finished) main article:not(.igfo-kept):not(.igfo-hidden) {
+html.igfo-active.igfo-state-pending main article:not(article article),
+html.igfo-active:not(.igfo-feed-finished) main article:not(article article, .igfo-kept, .igfo-hidden) {
   visibility: hidden !important;
 }
 

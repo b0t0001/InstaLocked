@@ -31,7 +31,10 @@ class Article {
     }] : [] };
   }
 
-  querySelector(selector) { return selector === "header" ? this.header : this.link; }
+  querySelector(selector) {
+    if (selector === "header") return this.header;
+    return selector === "time" ? null : this.link;
+  }
   querySelectorAll() { return []; }
   getBoundingClientRect() { return { top: 0, width: 400, height: 400 }; }
   removeAttribute() {}
@@ -74,6 +77,37 @@ test("a sponsored header is blocked and the same wording in a caption is kept", 
   createFeed([sponsored, followed])();
   assert(sponsored.classList.contains("igfo-hidden"));
   assert(followed.classList.contains("igfo-kept"));
+});
+
+test("accepted and blocked posts keep their visibility during DOM changes", () => {
+  const followed = new Article(1);
+  const sponsored = new Article(2, "Sponsored");
+  const scan = createFeed([followed, sponsored]);
+  scan();
+  const originalLink = followed.link;
+  followed.link = null;
+  followed.header = sponsored.header;
+  sponsored.header = { querySelectorAll: () => [] };
+  scan("document.querySelectorAll().forEach(markArticleDirty); processArticles()");
+  assert(followed.classList.contains("igfo-kept"));
+  assert(sponsored.classList.contains("igfo-hidden"));
+  assert.equal(scan("acceptedPostKeysThisVisit.size"), 1);
+  followed.link = originalLink;
+  scan();
+  assert(followed.classList.contains("igfo-kept"));
+});
+
+test("cap cleanup leaves a progress indicator inside a post alone", () => {
+  const scan = createFeed([]);
+  assert.equal(scan(`
+    allowedArticles = [{
+      compareDocumentPosition() { throw new Error("In-post loader reached cleanup"); }
+    }];
+    for (let i = 0; i < 40; i++) acceptedPostKeysThisVisit.add(String(i));
+    document.querySelectorAll = () => [{ closest: () => ({}) }];
+    hideLoadingTail();
+    true;
+  `), true);
 });
 
 test("resizing capped Home queues only a cap notice check", () => {

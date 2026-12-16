@@ -37,12 +37,7 @@ const SETTINGS = Object.freeze({
   // Once the user reaches the bottom, wait this long for another accepted
   // followed-account post. A stalled Instagram spinner does not prevent the
   // feed from ending; only real accepted-post progress resets this timer.
-  endDetectionDelayMs: 6500,
-
-  // Instagram rebuilds media inside carousel posts while Previous/Next is used.
-  // A clean post can still be rechecked briefly while its header finishes
-  // loading, then its accepted identity becomes stable for that DOM node.
-  articleAcceptanceGraceMs: 4000
+  endDetectionDelayMs: 6500
 });
 
 const HIDDEN_CLASS = "igfo-hidden";
@@ -438,9 +433,10 @@ function isAfterCaughtUpMarker(article) {
 function articleKey(article) {
   if (!(article instanceof HTMLElement)) return "";
 
-  const permalink = article.querySelector(
-    'a[href*="/p/"], a[href*="/reel/"], a[href*="/tv/"]'
-  );
+  const postLinks = 'a[href*="/p/"], a[href*="/reel/"], a[href*="/tv/"]';
+  const permalink = article.querySelector("time")?.closest(postLinks) ||
+    article.querySelector("header")?.querySelector?.(postLinks) ||
+    article.querySelector(postLinks);
 
   if (permalink instanceof HTMLAnchorElement) {
     try {
@@ -449,6 +445,10 @@ function articleKey(article) {
       // Fall through to a stable per-node identifier.
     }
   }
+
+  // Carousel updates can temporarily remove a link from an accepted post.
+  const accepted = articleAcceptance.get(article);
+  if (accepted) return accepted.key;
 
   if (!article.dataset.igfoArticleId) {
     article.dataset.igfoArticleId = String(nextArticleId);
@@ -490,10 +490,7 @@ function rememberAcceptedArticle(article, key) {
   const accepted = articleAcceptance.get(article);
 
   if (!accepted || accepted.key !== key) {
-    articleAcceptance.set(article, {
-      key,
-      acceptedAt: Date.now()
-    });
+    articleAcceptance.set(article, { key });
   }
 }
 
@@ -504,20 +501,16 @@ function classifyArticleContent(article, key) {
 
   const accepted = articleAcceptance.get(article);
 
-  // Once a clean article has had time for its header labels to settle, keep
-  // that exact post stable. Instagram may rebuild images, video controls, and
-  // carousel arrows many times without changing whether the account is
-  // followed.
-  if (
-    accepted &&
-    accepted.key === key &&
-    Date.now() - accepted.acceptedAt >= SETTINGS.articleAcceptanceGraceMs
-  ) {
+  // Keep admitted posts stable throughout interaction and same-document navigation.
+  if (accepted?.key === key || acceptedPostKeysThisVisit.has(key)) {
     dirtyArticles.delete(article);
     return "";
   }
 
   const cached = articleClassification.get(article);
+  // A hidden article reports zero geometry, so rescanning can clear its own
+  // reason to be hidden and make it flash back into the feed.
+  if (cached?.reason && cached.key === key) return cached.reason;
   if (
     !dirtyArticles.has(article) &&
     cached &&
@@ -545,7 +538,7 @@ function classifyArticleContent(article, key) {
 }
 
 function processArticles() {
-  const articles = Array.from(document.querySelectorAll("main article"));
+  const articles = Array.from(document.querySelectorAll("main article:not(article article)"));
 
   if (feedLocked) {
     enforceLockedFeed();
@@ -709,6 +702,7 @@ function hideLoadingTail() {
   );
 
   for (const loader of loaders) {
+    if (loader.closest("article")) continue;
     const position = boundary.compareDocumentPosition(loader);
     if (!(position & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
 
