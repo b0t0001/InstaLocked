@@ -2069,7 +2069,13 @@ const observer = new MutationObserver((records) => {
 });
 
 function start() {
-  if (!document.documentElement) return;
+  if (!document.documentElement) {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+    return;
+  }
+
+  // Keep unclassified Home articles invisible before mounting the splash.
+  applyImmediateRouteClasses();
 
   // Cover Instagram's colored startup artwork with an extension-owned black
   // splash. The fallback prevents a failed or logged-out page from remaining
@@ -2084,10 +2090,6 @@ function start() {
     document.documentElement.classList.add("igfo-app-ready");
     releaseStartupCover();
   }, 15000);
-
-  // Mark Home as pending immediately. Existing CSS keeps articles invisible
-  // until the first followed/sponsored classification pass completes.
-  applyImmediateRouteClasses();
 
   // Capture before Instagram handles the click so Home-only completion UI is
   // hidden before a real SPA route change. Story-tray paging is excluded.

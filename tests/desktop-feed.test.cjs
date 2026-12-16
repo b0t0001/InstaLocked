@@ -121,3 +121,31 @@ test("resizing capped Home queues only a cap notice check", () => {
   resizeCallback();
   assert.equal(scan("resizeScan"), '{"end":true}');
 });
+
+test("startup retries once the document root exists and marks Home active", () => {
+  const scan = createFeed([]);
+  assert.equal(scan(`
+    let retryStartup;
+    document.addEventListener = (type, listener, options) => {
+      if (type === "DOMContentLoaded" && options.once) retryStartup = listener;
+    };
+    start();
+    let homeActive = false;
+    document.documentElement = {
+      classList: {
+        toggle(name, active) {
+          if (name === "igfo-active") homeActive = active;
+        }
+      }
+    };
+    ensureStartupCover = () => {};
+    queueVisualScan = () => {};
+    observer.observe = () => {};
+    window.setTimeout = () => {};
+    window.setInterval = () => {};
+    window.addEventListener = () => {};
+    initializePersistedFeedLock = () => ({ finally() {} });
+    retryStartup();
+    homeActive;
+  `), true);
+});
